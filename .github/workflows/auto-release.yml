@@ -23,7 +23,7 @@ jobs:
 
       - name: ✅ Check unreleased commits
         id: check_commits
-        uses: boul2gom/actions/unreleased-commits@cc03208df87de23874810f6ef025b91b73223079 # v1.0.18
+        uses: boul2gom/actions/unreleased-commits@057b63de22235493468b5d4b45f309fd89f01b53 # v1.0.19
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           exclude_patterns: "[skip ci]"
