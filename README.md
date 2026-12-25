@@ -82,6 +82,7 @@ Detects commits since the last tag and classifies them between the main project 
 | Name | Required | Default | Description |
 |------|:--------:|---------|-------------|
 | `token` | ✅ | — | GitHub token with `contents:read` permission |
+| `branch` | ❌ | `""` | Only look at this branch, down to the last tag it contains. Set it when several release lines are maintained |
 | `force_release` | ❌ | `false` | Force a release even if no unreleased commits are found |
 | `sub_projects` | ❌ | `""` | Newline-separated `name:path_prefix` pairs for sub-projects |
 | `exclude_patterns` | ❌ | `[Github Actions],[skip ci]` | Comma-separated commit message patterns to exclude |
@@ -121,6 +122,7 @@ Generates categorized Markdown release notes from commits since the previous tag
 |------|:--------:|---------|-------------|
 | `token` | ✅ | — | GitHub token with `contents:read` permission |
 | `version` | ✅ | — | New version being released (e.g. `2.7.0`) |
+| `branch` | ❌ | `""` | Only look at this branch, down to the previous tag it contains. Set it when several release lines are maintained |
 | `sub_projects` | ❌ | `""` | Newline-separated `name:path_prefix` pairs for sub-projects |
 
 ### Outputs

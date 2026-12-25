@@ -10,6 +10,10 @@ inputs:
   token:
     description: "GitHub token with contents:read permission"
     required: true
+  branch:
+    description: "Only look at this branch, down to the last tag it contains. Empty: use the most recent tag of the repository and the default branch"
+    required: false
+    default: ""
   force_release:
     description: "Force a release even if no unreleased commits are found"
     required: false

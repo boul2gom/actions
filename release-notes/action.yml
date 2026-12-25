@@ -13,6 +13,10 @@ inputs:
   version:
     description: "New version being released (e.g. 2.7.0)"
     required: true
+  branch:
+    description: "Only look at this branch, down to the previous tag it contains. Empty: use the most recent tag of the repository and the default branch"
+    required: false
+    default: ""
   sub_projects:
     description: |
       Newline-separated list of name:path_prefix pairs for sub-projects.

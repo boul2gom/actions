@@ -44,11 +44,15 @@ func main() {
 	}
 
 	owner, repo := action_ctx.Repo()
-	reference_date := find_reference_date(ctx, a, gh, owner, repo)
-
-	a.Infof("📝 Generating release notes since %s...", reference_date.Format(time.RFC3339))
-
-	commits, err := list_commits_since(ctx, gh, owner, repo, reference_date)
+	var commits []*github.RepositoryCommit
+	if branch := a.GetInput("branch"); branch != "" {
+		a.Infof("📝 Generating release notes for branch %s...", branch)
+		commits, err = list_branch_commits(ctx, gh, owner, repo, branch, version)
+	} else {
+		reference_date := find_reference_date(ctx, a, gh, owner, repo)
+		a.Infof("📝 Generating release notes since %s...", reference_date.Format(time.RFC3339))
+		commits, err = list_commits_since(ctx, gh, owner, repo, reference_date)
+	}
 	if err != nil {
 		a.Fatalf("🛑 Failed to list commits: %v", err)
 	}
@@ -156,6 +160,47 @@ func list_commits_since(ctx context.Context, gh *github.Client, owner, repo stri
 	}
 
 	return all, nil
+}
+
+// list_branch_commits returns the commits of a branch, newest first, down to its previous tag.
+func list_branch_commits(ctx context.Context, gh *github.Client, owner, repo, branch, version string) ([]*github.RepositoryCommit, error) {
+	tagged := make(map[string]bool)
+	tag_opts := &github.ListOptions{PerPage: 100}
+	for {
+		tags, resp, err := gh.Repositories.ListTags(ctx, owner, repo, tag_opts)
+		if err != nil {
+			return nil, err
+		}
+		for _, tag := range tags {
+			// The tags of the version being released already exist.
+			if !strings.HasSuffix(tag.GetName(), "v"+version) {
+				tagged[tag.GetCommit().GetSHA()] = true
+			}
+		}
+		if resp.NextPage == 0 {
+			break
+		}
+		tag_opts.Page = resp.NextPage
+	}
+
+	var commits []*github.RepositoryCommit
+	opts := &github.CommitsListOptions{SHA: branch, ListOptions: github.ListOptions{PerPage: 100}}
+	for {
+		page, resp, err := gh.Repositories.ListCommits(ctx, owner, repo, opts)
+		if err != nil {
+			return nil, err
+		}
+		for _, c := range page {
+			if tagged[c.GetSHA()] {
+				return commits, nil
+			}
+			commits = append(commits, c)
+		}
+		if resp.NextPage == 0 {
+			return commits, nil
+		}
+		opts.Page = resp.NextPage
+	}
 }
 
 // classify_commits splits commits between the main section and each sub-project section.
