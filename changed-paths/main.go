@@ -7,9 +7,8 @@ import (
 	"path"
 	"strings"
 
-	"github.com/google/go-github/v60/github"
+	"github.com/google/go-github/v94/github"
 	"github.com/sethvargo/go-githubactions"
-	"golang.org/x/oauth2"
 )
 
 // max_compare_files is how many files the compare API returns at most: a full list may be a truncated one.
@@ -45,8 +44,10 @@ func main() {
 	owner, repo := action_ctx.Repo()
 
 	ctx := context.Background()
-	ts := oauth2.StaticTokenSource(&oauth2.Token{AccessToken: a.GetInput("token")})
-	gh := github.NewClient(oauth2.NewClient(ctx, ts))
+	gh, err := github.NewClient(github.WithAuthToken(a.GetInput("token")))
+	if err != nil {
+		a.Fatalf("🛑 Failed to create the GitHub client: %v", err)
+	}
 
 	var files []string
 	switch action_ctx.EventName {

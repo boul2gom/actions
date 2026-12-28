@@ -5,10 +5,9 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"net/url"
 	"testing"
 
-	"github.com/google/go-github/v60/github"
+	"github.com/google/go-github/v94/github"
 )
 
 func TestLastRunIgnoresPullRequestsFromForks(t *testing.T) {
@@ -27,8 +26,10 @@ func TestLastRunIgnoresPullRequestsFromForks(t *testing.T) {
 				fmt.Fprintf(w, `{"workflow_runs":%s}`, tt.runs)
 			}))
 			t.Cleanup(server.Close)
-			gh := github.NewClient(nil)
-			gh.BaseURL, _ = url.Parse(server.URL + "/")
+			gh, err := github.NewClient(github.WithURLs(github.Ptr(server.URL+"/"), nil))
+			if err != nil {
+				t.Fatal(err)
+			}
 
 			run, err := last_run(context.Background(), gh, "o", "r", "ci.yml", "main")
 			if err != nil {

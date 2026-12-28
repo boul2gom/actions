@@ -10,9 +10,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/google/go-github/v60/github"
+	"github.com/google/go-github/v94/github"
 	"github.com/sethvargo/go-githubactions"
-	"golang.org/x/oauth2"
 )
 
 func main() {
@@ -34,8 +33,10 @@ func main() {
 	}
 
 	ctx := context.Background()
-	ts := oauth2.StaticTokenSource(&oauth2.Token{AccessToken: token})
-	gh := github.NewClient(oauth2.NewClient(ctx, ts))
+	gh, err := github.NewClient(github.WithAuthToken(token))
+	if err != nil {
+		a.Fatalf("🛑 Failed to create the GitHub client: %v", err)
+	}
 
 	action_ctx, err := a.Context()
 	if err != nil {

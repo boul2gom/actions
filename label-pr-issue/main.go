@@ -7,16 +7,15 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/google/go-github/v60/github"
+	"github.com/google/go-github/v94/github"
 	"github.com/sethvargo/go-githubactions"
-	"golang.org/x/oauth2"
 )
 
 // bots is the set of known bot login names that should be silently skipped.
 var bots = map[string]bool{
-	"dependabot[bot]":  true,
-	"renovate[bot]":    true,
-	"boul2gom-bot":     true,
+	"dependabot[bot]":     true,
+	"renovate[bot]":       true,
+	"boul2gom-bot":        true,
 	"github-actions[bot]": true,
 }
 
@@ -102,8 +101,10 @@ func main() {
 	}
 
 	ctx := context.Background()
-	ts := oauth2.StaticTokenSource(&oauth2.Token{AccessToken: token})
-	gh := github.NewClient(oauth2.NewClient(ctx, ts))
+	gh, err := github.NewClient(github.WithAuthToken(token))
+	if err != nil {
+		a.Fatalf("🛑 Failed to create the GitHub client: %v", err)
+	}
 
 	action_ctx, err := a.Context()
 	if err != nil {
@@ -184,8 +185,8 @@ func post_welcome_comment(ctx context.Context, gh *github.Client, owner, repo st
 		body += "Your issue will be reviewed by a maintainer as soon as possible. Thanks for opening it!"
 	}
 
-	_, _, err := gh.Issues.CreateComment(ctx, owner, repo, number, &github.IssueComment{
-		Body: github.String(body),
+	_, _, err := gh.Issues.CreateComment(ctx, owner, repo, number, github.IssueCommentRequest{
+		Body: body,
 	})
 	return err
 }
@@ -294,10 +295,10 @@ func ensure_labels_exist(ctx context.Context, gh *github.Client, owner, repo str
 			def = LabelType{color: "ededed", description: ""}
 		}
 
-		_, _, err := gh.Issues.CreateLabel(ctx, owner, repo, &github.Label{
-			Name:        github.String(name),
-			Color:       github.String(def.color),
-			Description: github.String(def.description),
+		_, _, err := gh.Issues.CreateLabel(ctx, owner, repo, github.CreateIssueLabelRequest{
+			Name:        name,
+			Color:       github.Ptr(def.color),
+			Description: github.Ptr(def.description),
 		})
 		if err != nil {
 			return fmt.Errorf("create label %q: %w", name, err)

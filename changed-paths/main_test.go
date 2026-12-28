@@ -5,11 +5,10 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"net/url"
 	"strings"
 	"testing"
 
-	"github.com/google/go-github/v60/github"
+	"github.com/google/go-github/v94/github"
 )
 
 func test_client(t *testing.T, routes map[string]string) *github.Client {
@@ -21,8 +20,10 @@ func test_client(t *testing.T, routes map[string]string) *github.Client {
 	server := httptest.NewServer(mux)
 	t.Cleanup(server.Close)
 
-	gh := github.NewClient(nil)
-	gh.BaseURL, _ = url.Parse(server.URL + "/")
+	gh, err := github.NewClient(github.WithURLs(github.Ptr(server.URL+"/"), nil))
+	if err != nil {
+		t.Fatal(err)
+	}
 	return gh
 }
 

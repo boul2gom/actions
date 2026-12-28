@@ -5,9 +5,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/google/go-github/v60/github"
+	"github.com/google/go-github/v94/github"
 	"github.com/sethvargo/go-githubactions"
-	"golang.org/x/oauth2"
 )
 
 func main() {
@@ -20,8 +19,10 @@ func main() {
 	a.Infof("🔍 Checking last run of workflow '%s' on branch '%s'...", workflow, branch)
 
 	ctx := context.Background()
-	ts := oauth2.StaticTokenSource(&oauth2.Token{AccessToken: token})
-	gh := github.NewClient(oauth2.NewClient(ctx, ts))
+	gh, err := github.NewClient(github.WithAuthToken(token))
+	if err != nil {
+		a.Fatalf("🛑 Failed to create the GitHub client: %v", err)
+	}
 
 	owner, repo, err := owner_repo(a)
 	if err != nil {

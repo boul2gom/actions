@@ -5,10 +5,9 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"net/url"
 	"testing"
 
-	"github.com/google/go-github/v60/github"
+	"github.com/google/go-github/v94/github"
 )
 
 // Two release lines. v2.0.1 is the version being released: its tags already exist and do not count.
@@ -29,8 +28,10 @@ func test_client(t *testing.T) *github.Client {
 	server := httptest.NewServer(mux)
 	t.Cleanup(server.Close)
 
-	gh := github.NewClient(nil)
-	gh.BaseURL, _ = url.Parse(server.URL + "/")
+	gh, err := github.NewClient(github.WithURLs(github.Ptr(server.URL+"/"), nil))
+	if err != nil {
+		t.Fatal(err)
+	}
 	return gh
 }
 

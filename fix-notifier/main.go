@@ -7,9 +7,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/google/go-github/v60/github"
+	"github.com/google/go-github/v94/github"
 	"github.com/sethvargo/go-githubactions"
-	"golang.org/x/oauth2"
 )
 
 func main() {
@@ -24,8 +23,10 @@ func main() {
 	}
 
 	ctx := context.Background()
-	ts := oauth2.StaticTokenSource(&oauth2.Token{AccessToken: token})
-	gh := github.NewClient(oauth2.NewClient(ctx, ts))
+	gh, err := github.NewClient(github.WithAuthToken(token))
+	if err != nil {
+		a.Fatalf("🛑 Failed to create the GitHub client: %v", err)
+	}
 
 	action_ctx, err := a.Context()
 	if err != nil {
@@ -80,8 +81,8 @@ func notify_and_close(ctx context.Context, a *githubactions.Action, gh *github.C
 	}
 
 	comment := fmt.Sprintf("This issue has been fixed in commit %s (`%s`).", shortSHA, sha)
-	_, _, err := gh.Issues.CreateComment(ctx, owner, repo, issueNum, &github.IssueComment{
-		Body: github.String(comment),
+	_, _, err := gh.Issues.CreateComment(ctx, owner, repo, issueNum, github.IssueCommentRequest{
+		Body: comment,
 	})
 	if err != nil {
 		return fmt.Errorf("create comment: %w", err)
@@ -89,7 +90,7 @@ func notify_and_close(ctx context.Context, a *githubactions.Action, gh *github.C
 
 	state := "closed"
 	stateReason := "completed"
-	_, _, err = gh.Issues.Edit(ctx, owner, repo, issueNum, &github.IssueRequest{
+	_, _, err = gh.Issues.Update(ctx, owner, repo, issueNum, github.UpdateIssueRequest{
 		State:       &state,
 		StateReason: &stateReason,
 	})
