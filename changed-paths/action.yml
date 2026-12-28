@@ -1,0 +1,29 @@
+name: "🔍 Detect changed paths"
+description: "Tells which parts of a repository changed since the last green run, so that a workflow only runs the jobs it needs."
+author: "boul2gom"
+
+branding:
+  icon: filter
+  color: blue
+
+inputs:
+  token:
+    description: "GitHub token with contents:read, actions:read and pull-requests:read permissions"
+    required: true
+  filters:
+    description: |
+      Newline-separated list of name:patterns pairs. As in a .gitignore, the last pattern that
+      matches a file decides, and `!` excludes. A list that starts with `!` includes every other file.
+      Patterns: `dir/` (everything below), `*.md` (any file with this ending), or an exact path.
+      Example:
+        rust:!*.md !.github/ .github/workflows/ci.yml
+        e2e:src/ tests/e2e.rs
+    required: true
+
+outputs:
+  changed:
+    description: "JSON map of filter name to 'true'/'false' (e.g. {\"rust\":\"true\"})"
+
+runs:
+  using: docker
+  image: docker://ghcr.io/boul2gom/actions/changed-paths:latest

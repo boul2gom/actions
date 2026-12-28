@@ -1,0 +1,63 @@
+name: "🦀 Set up Rust"
+description: "Installs the Rust toolchain and cargo tools, and restores the compiled dependencies of the job."
+author: "boul2gom"
+
+branding:
+  icon: package
+  color: orange
+
+inputs:
+  toolchain:
+    description: "Toolchain to install. Empty: the one of rust-toolchain.toml, or stable without this file"
+    required: false
+    default: ""
+  components:
+    description: "Comma-separated components to add to `toolchain` (e.g. clippy,rustfmt)"
+    required: false
+    default: ""
+  tools:
+    description: "Comma-separated cargo tools to install (e.g. cargo-hack,cargo-deny)"
+    required: false
+    default: ""
+  cache:
+    description: |
+      Name of the dependency cache, empty for no cache. Two jobs may only share a name when they build the same
+      thing: the first job that ends saves the cache, and the others then recompile everything on every run.
+    required: false
+    default: ""
+  save-cache:
+    description: "Whether this job may save the cache. Pull requests never do: they use the one of their base branch"
+    required: false
+    default: "true"
+
+runs:
+  using: composite
+  steps:
+    # Before the cache, whose key contains the version of rustc.
+    - name: 🛠️ Install the Rust toolchain
+      shell: bash
+      env:
+        RUSTUP_MAX_RETRIES: "10"
+        TOOLCHAIN: ${{ inputs.toolchain }}
+        COMPONENTS: ${{ inputs.components }}
+      run: |
+        if [ -z "$TOOLCHAIN" ] && { [ -f rust-toolchain.toml ] || [ -f rust-toolchain ]; }; then
+          rustup toolchain install
+        else
+          TOOLCHAIN="${TOOLCHAIN:-stable}"
+          rustup toolchain install "$TOOLCHAIN" --profile minimal --no-self-update ${COMPONENTS:+--component "$COMPONENTS"}
+          echo "RUSTUP_TOOLCHAIN=$TOOLCHAIN" >> "$GITHUB_ENV"
+        fi
+
+    - name: 📦 Restore the compiled dependencies
+      if: inputs.cache != ''
+      uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      with:
+        shared-key: ${{ inputs.cache }}
+        save-if: ${{ inputs.save-cache == 'true' && github.event_name != 'pull_request' }}
+
+    - name: 📌 Install cargo tools
+      if: inputs.tools != ''
+      uses: taiki-e/install-action@fa9a24974447b01f323a039fb99616ba813a2037 # v2.91.10
+      with:
+        tool: ${{ inputs.tools }}

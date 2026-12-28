@@ -16,6 +16,7 @@ jobs:
       fail-fast: false
       matrix:
         action:
+          - changed-paths
           - ci-status
           - unreleased-commits
           - release-notes

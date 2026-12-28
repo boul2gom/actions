@@ -36,13 +36,13 @@ jobs:
 
       - name: 🔍 Go vet
         run: |
-          for dir in ci-status fix-notifier label-pr-issue release-notes unreleased-commits versions-dropdown; do
+          for dir in changed-paths ci-status fix-notifier label-pr-issue release-notes unreleased-commits versions-dropdown; do
             go vet ./${dir}/...
           done
 
       - name: 🧪 Run tests
         run: |
-          for dir in ci-status fix-notifier label-pr-issue release-notes unreleased-commits versions-dropdown; do
+          for dir in changed-paths ci-status fix-notifier label-pr-issue release-notes unreleased-commits versions-dropdown; do
             go test ./${dir}/...
           done
 

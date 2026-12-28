@@ -1,0 +1,71 @@
+name: "🎨 Reusable - Format Rust code"
+
+# Formats the calling repository with nightly rustfmt, and commits the result as boul2gom-bot.
+on:
+  workflow_call:
+    secrets:
+      CI_APP_ID:
+        required: true
+      CI_APP_KEY:
+        required: true
+      GPG_PRIVATE_KEY:
+        required: true
+      GPG_PASSPHRASE:
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  format:
+    name: 💄 Format code with Cargo formatter
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: 🛡️ Harden the runner (Audit all outbound calls)
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+
+      - name: 🔐 Generate ephemeral token from GitHub App
+        id: app-token
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ secrets.CI_APP_ID }}
+          private-key: ${{ secrets.CI_APP_KEY }}
+
+      - name: 📁 Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+
+      - name: 🛠️ Install nightly rustfmt
+        run: rustup toolchain install nightly --profile minimal --component rustfmt --no-self-update
+
+      - name: 💄 Format code with Cargo formatter
+        run: |
+          cargo +nightly fmt --all
+          git ls-files -z '*.rs' | xargs -0 sed -i -e :a -e '/^\n*$/{$d;N;ba' -e '}'
+
+      - name: 🔍 Look for changes
+        id: diff
+        run: git diff --quiet || echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: 🔐 Import GPG Key and setup Git
+        if: steps.diff.outputs.changed == 'true'
+        uses: crazy-max/ghaction-import-gpg@a5df6135843fedd691afbe38f541d68ee155b7fb # v7.1.0
+        with:
+          gpg_private_key: ${{ secrets.GPG_PRIVATE_KEY }}
+          passphrase: ${{ secrets.GPG_PASSPHRASE }}
+          trust_level: 5
+          git_user_signingkey: true
+          git_commit_gpgsign: true
+          git_config_global: true
+          git_committer_name: "boul2gom-bot"
+          git_committer_email: "actions-bot@boul2gom.com"
+
+      - name: 🤖 Commit formatted code
+        if: steps.diff.outputs.changed == 'true'
+        run: |
+          git commit -am "💄 Format code with rustfmt [skip ci]" --author "boul2gom-bot <actions-bot@boul2gom.com>"
+          git push origin "HEAD:$GITHUB_REF_NAME"

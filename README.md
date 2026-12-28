@@ -32,12 +32,105 @@
 
 | Action | Type | Description |
 |--------|------|-------------|
+| [`🔍 changed-paths`](#-changed-paths) | Docker (Go) | Tells which parts of the repository changed since the last green run |
+| [`🦀 rust-setup`](#-rust-setup) | Composite | Installs Rust and cargo tools, and restores the compiled dependencies |
+| [`🎨 rust-format`](#-rust-format) | Reusable workflow | Formats Rust code and commits the result |
 | [`✅ ci-status`](#-ci-status) | Docker (Go) | Returns true if the last CI workflow run succeeded |
 | [`✅ unreleased-commits`](#-unreleased-commits) | Docker (Go) | Detects unreleased commits classified per project |
 | [`📝 release-notes`](#-release-notes) | Docker (Go) | Generates categorized Markdown release notes |
 | [`🤖 versions-dropdown`](#-versions-dropdown) | Docker (Go) | Updates the version dropdown in the bug report template |
 | [`🏷️ label-pr-issue`](#️-label-pr-issue) | Docker (Go) | Analyzes and applies labels to PRs and issues |
 | [`🐛 fix-notifier`](#-fix-notifier) | Docker (Go) | Comments and closes issues referenced in commit messages |
+
+---
+
+## 🔍 changed-paths
+
+Tells which parts of a repository changed, so that a workflow only runs the jobs it needs. A pull request is compared with its base. A push is compared with the last **green** run of the same workflow on the branch, so a documentation commit never hides a broken build. Without a reliable list of changes (manual run, force push, more than 300 files), every filter is `true`.
+
+### Inputs
+
+| Name | Required | Default | Description |
+|------|:--------:|---------|-------------|
+| `token` | ✅ | — | GitHub token with `contents:read`, `actions:read` and `pull-requests:read` |
+| `filters` | ✅ | — | Newline-separated `name:patterns` pairs. The last pattern that matches a file decides, `!` excludes. Patterns: `dir/`, `*.md`, or an exact path |
+
+### Outputs
+
+| Name | Description |
+|------|-------------|
+| `changed` | JSON map of filter name to `'true'`/`'false'` |
+
+### Usage
+
+```yaml
+plan:
+  runs-on: ubuntu-latest
+  permissions:
+    actions: read
+    contents: read
+    pull-requests: read
+  outputs:
+    changed: ${{ steps.paths.outputs.changed }}
+  steps:
+    - name: 🔍 Detect changed paths
+      id: paths
+      uses: boul2gom/actions/changed-paths@v1
+      with:
+        token: ${{ secrets.GITHUB_TOKEN }}
+        filters: |
+          rust:!*.md !.github/ .github/workflows/ci.yml
+          e2e:src/ tests/e2e.rs
+
+test:
+  needs: [plan]
+  if: fromJSON(needs.plan.outputs.changed).rust == 'true'
+```
+
+---
+
+## 🦀 rust-setup
+
+Installs the Rust toolchain (the one of `rust-toolchain.toml` by default) and cargo tools, and restores the compiled dependencies of the job. Pull requests read the cache of their base branch and never save one.
+
+### Inputs
+
+| Name | Required | Default | Description |
+|------|:--------:|---------|-------------|
+| `toolchain` | ❌ | `""` | Toolchain to install. Empty: the one of `rust-toolchain.toml`, or `stable` |
+| `components` | ❌ | `""` | Comma-separated components to add to `toolchain` |
+| `tools` | ❌ | `""` | Comma-separated cargo tools to install |
+| `cache` | ❌ | `""` | Name of the dependency cache, empty for no cache. Never share it between jobs that build different things |
+| `save-cache` | ❌ | `true` | Whether this job may save the cache |
+
+### Usage
+
+```yaml
+- name: 🦀 Set up Rust
+  uses: boul2gom/actions/rust-setup@v1
+  with:
+    cache: test
+    tools: cargo-hack
+```
+
+---
+
+## 🎨 rust-format
+
+Formats the repository with nightly rustfmt, and commits the result as `boul2gom-bot` when something changed.
+
+### Usage
+
+```yaml
+on:
+  push:
+    branches: [develop]
+
+jobs:
+  format:
+    uses: boul2gom/actions/.github/workflows/rust-format.yml@v1
+    secrets: inherit
+```
 
 ---
 
