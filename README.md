@@ -129,7 +129,11 @@ on:
 jobs:
   format:
     uses: boul2gom/actions/.github/workflows/rust-format.yml@v1
-    secrets: inherit
+    secrets:
+      CI_APP_ID: ${{ secrets.CI_APP_ID }}
+      CI_APP_KEY: ${{ secrets.CI_APP_KEY }}
+      GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+      GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
 ```
 
 ---
