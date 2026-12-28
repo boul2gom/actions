@@ -48,7 +48,10 @@ jobs:
 
       # They are only published on a tag: without this, an update of a base image could break the next release.
       - name: 🐳 Build the Docker images
-        run: ls */Dockerfile | xargs -n 1 dirname | xargs -P 4 -I{} docker build --quiet {}
+        # The first build compiles the standard library alone, then the others find it in the cache they share.
+        run: |
+          docker build --quiet changed-paths
+          ls */Dockerfile | xargs -n 1 dirname | xargs -P 4 -I{} docker build --quiet {}
 
   check-spell:
     name: 📝 Check spelling
