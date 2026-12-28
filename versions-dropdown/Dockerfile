@@ -5,7 +5,7 @@ RUN go mod download
 COPY . .
 RUN CGO_ENABLED=0 GOOS=linux go build -ldflags="-s -w" -o /action .
 
-FROM alpine:3.23.3
+FROM alpine:3.25.1
 RUN apk --no-cache add ca-certificates git gnupg
 COPY --from=build /action /action
 ENTRYPOINT ["/action"]
