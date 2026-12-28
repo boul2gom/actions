@@ -42,7 +42,8 @@
       "automerge": true
     },
     {
-      "description": "Disable automerge on 0.x versions as minor and patch releases may include breaking changes",
+      "description": "Disable automerge on 0.x minor updates, which may include breaking changes",
+      "matchUpdateTypes": ["minor"],
       "matchCurrentVersion": "/^v?0\\./",
       "automerge": false
     },
