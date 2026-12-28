@@ -1,0 +1,57 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended",
+    ":dependencyDashboard",
+    ":disableRateLimiting"
+  ],
+  "timezone": "Europe/Paris",
+  "assignees": ["boul2gom"],
+  "reviewers": ["boul2gom"],
+  "labels": ["dependencies"],
+  "dependencyDashboard": {
+    "title": "📦 Dashboard - Renovate"
+  },
+  "platformAutomerge": false,
+  "postUpdateOptions": ["gomodTidy"],
+
+  "commitMessageAction": "update",
+  "commitMessageTopic": "{{depName}}",
+  "commitMessageExtra": "from {{currentVersion}} to {{newVersion}}",
+
+  "packageRules": [
+    {
+      "description": "GitHub Actions, including those of the composite actions",
+      "matchManagers": ["github-actions"],
+      "commitMessagePrefix": "🔌 [Github Actions]"
+    },
+    {
+      "description": "Go modules: one pull request for all the actions that use the module",
+      "matchManagers": ["gomod"],
+      "commitMessagePrefix": "📦 [Go Modules]"
+    },
+    {
+      "description": "Docker base images",
+      "matchManagers": ["dockerfile"],
+      "commitMessagePrefix": "🐳 [Docker]"
+    },
+    {
+      "description": "Automerge everything but major updates after a 24-hour stability period",
+      "matchUpdateTypes": ["minor", "patch", "pin", "digest"],
+      "minimumReleaseAge": "1 day",
+      "automerge": true
+    },
+    {
+      "description": "Disable automerge on 0.x versions as minor and patch releases may include breaking changes",
+      "matchCurrentVersion": "/^v?0\\./",
+      "automerge": false
+    },
+    {
+      "description": "Highlight major updates with a dedicated label",
+      "matchUpdateTypes": ["major"],
+      "automerge": false,
+      "addLabels": ["major-update"],
+      "commitMessageAction": "major update"
+    }
+  ]
+}
