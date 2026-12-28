@@ -49,6 +49,13 @@ runs:
           echo "RUSTUP_TOOLCHAIN=$TOOLCHAIN" >> "$GITHUB_ENV"
         fi
 
+    # The build script of aws-lc-sys records a short Windows path (AWS-LC~1) that changes when a cache is restored:
+    # its C code was compiled again on every run. https://github.com/aws/aws-lc-rs/issues/1401
+    - name: 🪟 Turn off the short file names of Windows
+      if: runner.os == 'Windows' && inputs.cache != ''
+      shell: pwsh
+      run: fsutil 8dot3name set 1
+
     - name: 📦 Restore the compiled dependencies
       if: inputs.cache != ''
       uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
