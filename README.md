@@ -211,7 +211,23 @@ Detects commits since the last tag and classifies them between the main project 
 
 ## 📝 release-notes
 
-Generates categorized Markdown release notes from commits since the previous tag. Commits are grouped into **Features**, **Bug Fixes**, **Refactors**, and **Dependency Updates**. Sub-project commits get their own section.
+Generates categorized Markdown release notes from commits since the previous tag. Sub-project commits get their own section.
+
+The prefix of a commit alone decides its category:
+
+| Category | Commits |
+|----------|---------|
+| ⚠️ Breaking Changes | A `!` after the type, or a `BREAKING CHANGE:` footer |
+| ✨ Features | `feat` |
+| 🐛 Bug Fixes | `fix` |
+| ⚡ Performance | `perf` |
+| 💄 Refactors | `refactor`, `style` |
+| 📝 Documentation | `docs` |
+| 📦 Dependency Updates | Renovate, Dependabot, or the `deps` scope |
+| 🔧 Maintenance | `build`, `chore`, `ci`, `test`, or a `ci`, `test`, `tests`, `e2e` or `release` scope |
+| 📌 Other Changes | Everything else |
+
+A message without a type is sorted by its emoji, then by its first word (`Add`, `Fix`, `Bump`). Release commits, merge commits and `[skip ci]` commits are left out.
 
 ### Inputs
 

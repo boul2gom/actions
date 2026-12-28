@@ -3,8 +3,10 @@ package main
 import (
 	"context"
 	"fmt"
+	"regexp"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/google/go-github/v94/github"
 	"github.com/sethvargo/go-githubactions"
@@ -16,13 +18,36 @@ type sub_project struct {
 	prefix string
 }
 
-// categories groups commits by type for one project section.
-type categories struct {
-	features     []string
-	bug_fixes    []string
-	refactors    []string
-	dependencies []string
+// kind is the section of the release notes a commit goes to.
+type kind int
+
+const (
+	breaking kind = iota
+	feature
+	bug_fix
+	performance
+	refactor
+	documentation
+	dependency
+	maintenance
+	other
+)
+
+// titles holds the title of each kind, in the order of the release notes.
+var titles = [...]string{
+	breaking:      "⚠️ Breaking Changes",
+	feature:       "✨ Features",
+	bug_fix:       "🐛 Bug Fixes",
+	performance:   "⚡ Performance",
+	refactor:      "💄 Refactors",
+	documentation: "📝 Documentation",
+	dependency:    "📦 Dependency Updates",
+	maintenance:   "🔧 Maintenance",
+	other:         "📌 Other Changes",
 }
+
+// categories groups commits by kind for one project section.
+type categories [len(titles)][]string
 
 func main() {
 	a := githubactions.New()
@@ -73,8 +98,9 @@ func main() {
 		write_categories(&sb, cats)
 	}
 
-	a.Infof("✨ %d features, %d bug fixes, %d refactors, %d dependency updates (main)",
-		len(main_cats.features), len(main_cats.bug_fixes), len(main_cats.refactors), len(main_cats.dependencies))
+	for k, title := range titles {
+		a.Infof("%s: %d (main)", title, len(main_cats[k]))
+	}
 
 	a.SetOutput("release_notes", sb.String())
 }
@@ -211,19 +237,15 @@ func classify_commits(ctx context.Context, a *githubactions.Action, gh *github.C
 	sub_cats := make([]categories, len(sub_projects))
 	var main_cats categories
 
-	refactor_tags := []string{"refactor", "format", "lint", "cleanup", "rename", "restructure", "💄", "🎨", "♻️"}
-	dep_tags := []string{"bump", "update", "dependencies", "dependency", "cargo.lock", "pinning", "📌", "🔌"}
-	bug_tags := []string{"fix", "bug", "error", "patch", "hotfix", "🐛", "🚑"}
-
 	for _, c := range commits {
 		message := first_line(c.GetCommit().GetMessage())
 
-		if should_skip(message) {
+		// The commits that a merge brings are in the list too.
+		if should_skip(message) || len(c.Parents) > 1 {
 			continue
 		}
 
 		entry := build_entry(c, message)
-		msg_lower := strings.ToLower(message)
 
 		// Determine which section this commit belongs to.
 		target := -1 // -1 = main section
@@ -246,33 +268,79 @@ func classify_commits(ctx context.Context, a *githubactions.Action, gh *github.C
 			cats = &main_cats
 		}
 
-		switch {
-		case contains_any(msg_lower, dep_tags):
-			cats.dependencies = append(cats.dependencies, entry)
-		case contains_any(msg_lower, bug_tags):
-			cats.bug_fixes = append(cats.bug_fixes, entry)
-		case contains_any(msg_lower, refactor_tags):
-			cats.refactors = append(cats.refactors, entry)
-		default:
-			cats.features = append(cats.features, entry)
-		}
+		k := classify(commit_author(c), c.GetCommit().GetMessage())
+		cats[k] = append(cats[k], entry)
 	}
 
 	return main_cats, sub_cats
 }
 
-// should_skip returns true for version-bump, formatter, and bot-update commits.
+// kinds maps the type of a conventional commit, or the first word or emoji of any other message.
+var kinds = map[string]kind{
+	"feat": feature, "add": feature, "✨": feature,
+	"fix": bug_fix, "🐛": bug_fix, "🚑": bug_fix,
+	"perf": performance, "⚡": performance,
+	"refactor": refactor, "style": refactor, "💄": refactor, "🎨": refactor, "♻": refactor,
+	"docs": documentation, "📝": documentation, "📚": documentation,
+	"bump": dependency, "📌": dependency,
+	"build": maintenance, "chore": maintenance, "ci": maintenance, "test": maintenance, "🔧": maintenance, "🧪": maintenance,
+}
+
+// internal_scopes are the scopes that the users of the project do not see.
+var internal_scopes = map[string]bool{"ci": true, "e2e": true, "release": true, "test": true, "tests": true}
+
+var (
+	conventional    = regexp.MustCompile(`^([A-Za-z]+)(?:\(([^)]*)\))?(!)?:`)
+	breaking_footer = regexp.MustCompile(`(?m)^BREAKING[ -]CHANGE:`)
+	release_commit  = regexp.MustCompile(`^\W*(chore: release )?v\d+\.\d+\.\d+\S*$`)
+)
+
+// classify returns the section of a commit. Only the prefix counts: the words of a description say
+// nothing reliable about its kind.
+func classify(author, message string) kind {
+	if author == "renovate[bot]" || author == "dependabot[bot]" {
+		return dependency
+	}
+
+	prefix := conventional.FindStringSubmatch(message)
+	if breaking_footer.MatchString(message) || prefix != nil && prefix[3] == "!" {
+		return breaking
+	}
+	if prefix != nil {
+		scope := strings.ToLower(prefix[2])
+		if scope == "deps" {
+			return dependency
+		}
+		if internal_scopes[scope] {
+			return maintenance
+		}
+		if k, ok := kinds[strings.ToLower(prefix[1])]; ok {
+			return k
+		}
+		return other
+	}
+
+	text := strings.ToLower(first_line(message))
+	// Some emojis carry an invisible variation selector.
+	if k, ok := kinds[strings.TrimSuffix(first_word(text), "\ufe0f")]; ok {
+		return k
+	}
+	after_emoji := strings.TrimLeftFunc(text, func(r rune) bool { return !unicode.IsLetter(r) })
+	if k, ok := kinds[first_word(after_emoji)]; ok {
+		return k
+	}
+	return other
+}
+
+// first_word returns the text up to the first space.
+func first_word(s string) string {
+	word, _, _ := strings.Cut(s, " ")
+	return word
+}
+
+// should_skip returns true for release and bot commits.
 func should_skip(message string) bool {
-	if strings.HasPrefix(message, "🔖") {
-		return true
-	}
-	if version_tag_pattern(message) {
-		return true
-	}
-	if strings.Contains(message, "[skip ci]") {
-		return true
-	}
-	return false
+	return strings.HasPrefix(message, "🔖") || strings.Contains(message, "[skip ci]") || release_commit.MatchString(message)
 }
 
 // all_under_prefix returns true if every file in files starts with prefix.
@@ -317,33 +385,12 @@ func build_entry(c *github.RepositoryCommit, message string) string {
 
 // write_categories appends all non-empty category sections to the builder.
 func write_categories(sb *strings.Builder, cats categories) {
-	if len(cats.features) > 0 {
-		sb.WriteString("✨ Features\n")
-		for _, e := range cats.features {
-			sb.WriteString("- " + e + "\n")
+	for k, title := range titles {
+		if len(cats[k]) == 0 {
+			continue
 		}
-		sb.WriteString("\n")
-	}
-
-	if len(cats.bug_fixes) > 0 {
-		sb.WriteString("🐛 Bug Fixes\n")
-		for _, e := range cats.bug_fixes {
-			sb.WriteString("- " + e + "\n")
-		}
-		sb.WriteString("\n")
-	}
-
-	if len(cats.refactors) > 0 {
-		sb.WriteString("💄 Refactors\n")
-		for _, e := range cats.refactors {
-			sb.WriteString("- " + e + "\n")
-		}
-		sb.WriteString("\n")
-	}
-
-	if len(cats.dependencies) > 0 {
-		sb.WriteString("📦 Dependency Updates\n")
-		for _, e := range cats.dependencies {
+		sb.WriteString(title + "\n")
+		for _, e := range cats[k] {
 			sb.WriteString("- " + e + "\n")
 		}
 		sb.WriteString("\n")
@@ -352,15 +399,12 @@ func write_categories(sb *strings.Builder, cats categories) {
 
 // is_empty returns true if all category slices are empty.
 func is_empty(cats categories) bool {
-	return len(cats.features) == 0 && len(cats.bug_fixes) == 0 &&
-		len(cats.refactors) == 0 && len(cats.dependencies) == 0
-}
-
-// version_tag_pattern returns true if the message looks like a bare version bump.
-func version_tag_pattern(msg string) bool {
-	return strings.Contains(msg, "v") &&
-		len(msg) < 30 &&
-		strings.Count(msg, ".") >= 2
+	for _, entries := range cats {
+		if len(entries) > 0 {
+			return false
+		}
+	}
+	return true
 }
 
 // extract_pr_number returns the PR number from "Fix foo (#123)" style messages, or "".
@@ -382,16 +426,6 @@ func commit_author(c *github.RepositoryCommit) string {
 		return c.Author.GetLogin()
 	}
 	return c.GetCommit().GetAuthor().GetName()
-}
-
-// contains_any returns true if s contains any of the given substrings.
-func contains_any(s string, subs []string) bool {
-	for _, sub := range subs {
-		if strings.Contains(s, sub) {
-			return true
-		}
-	}
-	return false
 }
 
 // first_line returns only the first line of a multi-line string.
